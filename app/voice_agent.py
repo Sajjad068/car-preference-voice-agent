@@ -15,8 +15,8 @@ from app.safety_gate import check_post_call, check_pre_call, detect_out_of_scope
 from app.schemas import CallTrace, ExtractedIntent, GateResult, TranscriptTurn
 
 _DEFAULT_GREETING = (
-    "Hello! I am calling to ask a quick question about your car preference. "
-    "What kind of car are you looking for? سلام، درباره ترجیح خودروی شما تماس گرفته‌ام؛ چه نوع خودرویی مد نظرتان است؟"
+    "سلام! برای پرسیدن یک سوال کوتاه درباره خودروی مورد نظرتان تماس گرفته‌ام. "
+    "چه نوع خودرویی مد نظرتان است؟"
 )
 
 _EMPTY_SENTINELS = {"", "null", "none", "n/a", "na", "unknown", "unspecified", "-", "—"}
@@ -203,6 +203,7 @@ def _build_turn_prompt(
         f"{_format_transcript(transcript)}\n\n"
         "Respond with ONLY the next spoken reply from the Agent (1 to 2 short natural sentences, "
         "no markdown, no JSON, no speaker label). "
+        "Default language is Persian (فارسی): reply in natural fluent Persian unless the caller wrote purely in English. "
         f"If the call should end after this reply, append {_END_CALL_MARKER} at the very end."
     )
     return system_instruction, user_prompt
@@ -392,7 +393,7 @@ def process_turn(
     if any("opt_out" in flag or "opt-out" in flag for flag in gate_flags):
         should_end = True
 
-    agent_reply = raw_reply or "Thank you for your time. Goodbye."
+    agent_reply = raw_reply or "ممنون از وقتتان. خدانگهدار."
     agent_turn_index = len(transcript)
     transcript.append(
         {

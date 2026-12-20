@@ -21,6 +21,7 @@ _MAX_RETRY_WAIT_SECONDS = 65.0
 _DEFAULT_429_WAIT_SECONDS = 15.0
 _MAX_RATE_LIMIT_RETRY_ROUNDS = 2  # حداکثر ۲ دور تلاش مجدد پس از دور اول روی خطای 429
 _RETRY_IN_RE = re.compile(r"retry\s+in\s+(\d+(?:\.\d+)?)\s*s", re.IGNORECASE)
+_DAILY_QUOTA_RE = re.compile(r"(per\s+day|retry\s+in\s+\d+(?:\.\d+)?\s*[hm])", re.IGNORECASE)
 
 
 class GeminiAPIError(RuntimeError):
@@ -196,10 +197,12 @@ class GeminiClient:
                     self.last_error = msg
 
                     if response.status_code == 429:
-                        saw_429 = True
-                        round_retry_wait = max(
-                            round_retry_wait, self._parse_retry_delay(response)
-                        )
+                        is_daily_quota = bool(_DAILY_QUOTA_RE.search(response.text or ""))
+                        if not is_daily_quota:
+                            saw_429 = True
+                            round_retry_wait = max(
+                                round_retry_wait, self._parse_retry_delay(response)
+                            )
 
                     if (
                         response.status_code in _RETRYABLE_STATUS_CODES

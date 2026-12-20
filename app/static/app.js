@@ -426,18 +426,35 @@
     $("btn-send-text").disabled = !enabled;
   }
 
+  let warnedMissingFaVoice = false;
+
   function speakText(text) {
     if (!$("toggle-tts").checked || !text || !("speechSynthesis" in window)) return;
     try {
       window.speechSynthesis.cancel();
-      const utt = new SpeechSynthesisUtterance(text);
       const selectedLang = $("asr-lang").value || "fa-IR";
       const hasPersian = /[\u0600-\u06FF]/.test(text);
-      utt.lang = hasPersian ? "fa-IR" : selectedLang;
+      const targetLang = hasPersian ? "fa-IR" : selectedLang;
       const voices = window.speechSynthesis.getVoices() || [];
       const match =
-        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(utt.lang.slice(0, 2))) ||
+        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(targetLang.slice(0, 2))) ||
         null;
+
+      if (hasPersian && !match) {
+        // Why: never let an English OS voice read Persian text aloud in garbled accents.
+        if (!warnedMissingFaVoice) {
+          warnedMissingFaVoice = true;
+          showToast(
+            "روی مرورگر/ویندوز شما صدای فارسی (TTS) نصب نیست؛ برای جلوگیری از خوانده شدن فارسی با لهجه انگلیسی، پخش صوتی غیرفعال شد.",
+            "warning",
+            7000
+          );
+        }
+        return;
+      }
+
+      const utt = new SpeechSynthesisUtterance(text);
+      utt.lang = targetLang;
       if (match) utt.voice = match;
       window.speechSynthesis.speak(utt);
     } catch {
@@ -575,10 +592,22 @@
     `;
   }
 
+  function setVoiceStatusBar(message) {
+    const bar = $("interim-bar");
+    if (!message) {
+      bar.style.display = "none";
+      bar.textContent = "";
+      return;
+    }
+    bar.style.display = "block";
+    bar.textContent = message;
+  }
+
   async function sendTurnJson(text, sourceModality = "text") {
     if (!state.activeCall || !text.trim()) return;
     const callId = state.activeCall.call_id;
     setVoiceControlsEnabled(false);
+    setVoiceStatusBar("در حال ارسال پیام و تولید پاسخ فارسی از Gemini...");
     try {
       const res = await apiFetch(`/api/calls/${callId}/turn`, {
         method: "POST",
@@ -588,11 +617,13 @@
       state.activeCall.transcript = res.transcript || state.activeCall.transcript;
       renderTranscript(state.activeCall.transcript);
       renderActiveCallMeta(state.activeCall, res.gate_flags || []);
+      setVoiceStatusBar(null);
       if (res.agent_reply) speakText(res.agent_reply);
       if (res.should_end) {
         showToast("ایجنت پیشنهاد پایان تماس داد. می‌توانید «پایان تماس» را بزنید.", "warning", 5000);
       }
     } catch (err) {
+      setVoiceStatusBar(`خطا در دریافت پاسخ: ${err.message}`);
       reportError(err);
     } finally {
       if (state.activeCall && state.activeCall.status === "in_progress") {
@@ -609,6 +640,7 @@
     formData.append("audio", blob, `turn.${ext}`);
     formData.append("source_modality", "audio_asr");
     setVoiceControlsEnabled(false);
+    setVoiceStatusBar("در حال تبدیل صوت به متن و تولید پاسخ فارسی با Gemini...");
     showToast("در حال ارسال صدا برای ترنسکرایب Gemini...", "info");
     try {
       const res = await apiFetch(`/api/calls/${callId}/turn`, {
@@ -618,12 +650,14 @@
       state.activeCall.transcript = res.transcript || state.activeCall.transcript;
       renderTranscript(state.activeCall.transcript);
       renderActiveCallMeta(state.activeCall, res.gate_flags || []);
+      setVoiceStatusBar(null);
       if (res.agent_reply) speakText(res.agent_reply);
       showToast(`ترنسکرایب شد: «${res.user_transcript || ""}»`, "success");
       if (res.should_end) {
         showToast("ایجنت پیشنهاد پایان تماس داد.", "warning");
       }
     } catch (err) {
+      setVoiceStatusBar(`خطا در پردازش صوت: ${err.message}`);
       reportError(err);
     } finally {
       if (state.activeCall && state.activeCall.status === "in_progress") {
@@ -632,7 +666,7 @@
     }
   }
 
-  function stopSpeechRecognition() {
+  function stopSpeechRecognition(keepStatusMessage = false) {
     if (state.speechRecognition) {
       try {
         state.speechRecognition.stop();
@@ -643,7 +677,9 @@
     state.isSpeechRecognizing = false;
     $("btn-speech-rec").classList.remove("btn-recording");
     $("speech-rec-label").textContent = "گفتار به متن مرورگر (Web Speech)";
-    $("interim-bar").style.display = "none";
+    if (!keepStatusMessage) {
+      setVoiceStatusBar(null);
+    }
   }
 
   function toggleSpeechRecognition() {
@@ -673,6 +709,7 @@
     $("interim-bar").textContent = "منتظر صحبت شما...";
 
     let finalTranscript = "";
+    let lastErrorMessage = "";
     rec.onresult = (event) => {
       let interim = "";
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
@@ -683,16 +720,27 @@
           interim += piece;
         }
       }
-      $("interim-bar").textContent = finalTranscript || interim || "در حال پردازش گفتار...";
+      setVoiceStatusBar(finalTranscript || interim || "در حال پردازش گفتار...");
     };
 
     rec.onerror = (event) => {
-      stopSpeechRecognition();
-      showToast(`خطای تشخیص گفتار مرورگر: ${event.error}. از ضبط فایل صوتی استفاده کنید.`, "error");
+      if (event.error === "network") {
+        lastErrorMessage =
+          "تشخیص گفتار زنده مرورگر به سرویس گوگل متصل نشد (network). لطفاً از دکمه «ضبط و ارسال فایل صوتی (Gemini ASR)» یا ورودی متنی استفاده کنید.";
+      } else if (event.error === "no-speech") {
+        lastErrorMessage = "صدایی دریافت نشد. دوباره صحبت کنید یا از ضبط فایل صوتی استفاده کنید.";
+      } else if (event.error === "not-allowed") {
+        lastErrorMessage = "دسترسی میکروفون رد شد. لطفاً اجازه میکروفون را در مرورگر فعال کنید.";
+      } else {
+        lastErrorMessage = `خطای تشخیص گفتار مرورگر: ${event.error}. از ضبط فایل صوتی استفاده کنید.`;
+      }
+      setVoiceStatusBar(lastErrorMessage);
+      stopSpeechRecognition(true);
+      showToast(lastErrorMessage, "error", 6500);
     };
 
     rec.onend = async () => {
-      stopSpeechRecognition();
+      stopSpeechRecognition(Boolean(lastErrorMessage));
       const cleaned = finalTranscript.trim();
       if (cleaned) {
         await sendTurnJson(cleaned, "audio_asr");

@@ -615,6 +615,8 @@ code {
 .msg-text {
   white-space: pre-wrap;
   word-break: break-word;
+  unicode-bidi: plaintext;
+  text-align: start;
 }
 
 .interim-bar {
