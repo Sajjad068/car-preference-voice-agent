@@ -396,6 +396,129 @@ def test_gemini_client_429_retry_wait_succeeds_second_round() -> None:
     assert GeminiClient._parse_retry_delay(resp_empty) == 15.0
 
 
+def test_gemini_client_synthesize_speech_wav_and_pcm_wrap() -> None:
+    import base64
+
+    client = GeminiClient(
+        api_key="fake-tts-key",
+        model="gemini-3.1-flash-lite-preview",
+        fallback_models=[],
+    )
+
+    # ۱) خروجی مستقیم audio/wav
+    wav_bytes = b"RIFFxxxxWAVEfmt "
+    resp_wav = MagicMock(spec=httpx.Response)
+    resp_wav.status_code = 200
+    resp_wav.json.return_value = {
+        "candidates": [
+            {
+                "content": {
+                    "parts": [
+                        {
+                            "inlineData": {
+                                "mimeType": "audio/wav",
+                                "data": base64.b64encode(wav_bytes).decode("ascii"),
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    }
+
+    mock_http = MagicMock()
+    mock_http.__enter__.return_value = mock_http
+    mock_http.__exit__.return_value = False
+    mock_http.post.return_value = resp_wav
+
+    with patch("app.gemini_client.httpx.Client", return_value=mock_http):
+        out_bytes, out_mime = client.synthesize_speech("سلام!", voice_name="Kore")
+
+    assert out_bytes == wav_bytes
+    assert out_mime == "audio/wav"
+    assert "gemini-3.8-flash-lite-tts:generateContent" in mock_http.post.call_args.args[0]
+    sent_json = mock_http.post.call_args.kwargs["json"]
+    assert sent_json["generationConfig"]["responseModalities"] == ["AUDIO"]
+    assert (
+        sent_json["generationConfig"]["speechConfig"]["voiceConfig"][
+            "prebuiltVoiceConfig"
+        ]["voiceName"]
+        == "Kore"
+    )
+
+    # ۲) خروجی خام PCM (audio/L16) باید به WAV دارای هدر RIFF تبدیل شود.
+    pcm_raw = b"\x00\x00" * 160
+    resp_pcm = MagicMock(spec=httpx.Response)
+    resp_pcm.status_code = 200
+    resp_pcm.json.return_value = {
+        "candidates": [
+            {
+                "content": {
+                    "parts": [
+                        {
+                            "inlineData": {
+                                "mimeType": "audio/L16;rate=24000",
+                                "data": base64.b64encode(pcm_raw).decode("ascii"),
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    }
+    mock_http.post.return_value = resp_pcm
+    with patch("app.gemini_client.httpx.Client", return_value=mock_http):
+        wrapped_bytes, wrapped_mime = client.synthesize_speech("تست صوت")
+
+    assert wrapped_mime == "audio/wav"
+    assert wrapped_bytes.startswith(b"RIFF")
+    assert b"WAVE" in wrapped_bytes[:16]
+
+
+def test_safety_gate_allows_unambiguous_model_to_make_inference_only_without_noise() -> None:
+    phone = "+989120000001"
+
+    # ۱) مدل کاملاً واضح بدون ذکر نام کارخانه (ساینا اتومات -> سایپا) باید پاس شود.
+    saina_turns = [_turn("user", "من یه ساینا اتومات می‌خوام", 0)]
+    saina_intent = ExtractedIntent(
+        phone=phone,
+        intent="prefer",
+        make="سایپا",
+        model="ساینا اتومات",
+        complete=True,
+    )
+    assert safety_gate.check_post_call(phone, saina_turns, saina_intent).passed is True
+
+    # ۲) تارا -> ایران خودرو باید پاس شود.
+    tara_turns = [_turn("user", "تارا دنده‌ای دوست دارم", 0)]
+    tara_intent = ExtractedIntent(
+        phone=phone,
+        intent="prefer",
+        make="ایران خودرو",
+        model="تارا",
+        complete=True,
+    )
+    assert safety_gate.check_post_call(phone, tara_turns, tara_intent).passed is True
+
+    # ۳) برند اشتباه برای مدل (ساینا -> تویوتا) همچنان باید با guessed_make رد شود.
+    wrong_intent = ExtractedIntent(
+        phone=phone,
+        intent="prefer",
+        make="تویوتا",
+        model="ساینا اتومات",
+        complete=True,
+    )
+    wrong_res = safety_gate.check_post_call(phone, saina_turns, wrong_intent)
+    assert wrong_res.passed is False
+    assert "guessed_make" in wrong_res.flags
+
+    # ۴) در حضور نویز ([noise]) هیچ استنتاج برندی مجاز نیست.
+    noisy_turns = [_turn("user", "[noise] ... ساینا ... [inaudible]", 0)]
+    noisy_res = safety_gate.check_post_call(phone, noisy_turns, saina_intent)
+    assert noisy_res.passed is False
+    assert "guessed_make" in noisy_res.flags
+
+
 # ---------------------------------------------------------------------------
 # Daily Job dedup tests
 # ---------------------------------------------------------------------------

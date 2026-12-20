@@ -204,6 +204,7 @@ def _build_turn_prompt(
         "Respond with ONLY the next spoken reply from the Agent (1 to 2 short natural sentences, "
         "no markdown, no JSON, no speaker label). "
         "Default language is Persian (فارسی): reply in natural fluent Persian unless the caller wrote purely in English. "
+        "Do NOT say «ثبت شد» / 'saved' / 'recorded' before the call ends; if required info (brand or unambiguous model, plus model/body_type) is still missing, politely ask a follow-up question guiding the caller to provide it (and optional budget). "
         f"If the call should end after this reply, append {_END_CALL_MARKER} at the very end."
     )
     return system_instruction, user_prompt
@@ -236,9 +237,18 @@ def _build_extraction_prompt(number: str, transcript: list[dict[str, Any]]) -> t
         "DO NOT guess the brand! Set make=null and intent='unclear', complete=false.\n"
         "3. If the caller only says something vague (e.g. 'something nice', 'یه ماشین خوب'), "
         "set intent='unclear', make=null, body_type=null, model=null, complete=false.\n"
-        "4. Set complete=true ONLY when intent='prefer' AND at least a clear make plus (body_type or model) "
-        "are explicitly stated without guessing.\n"
-        "5. Copy phone exactly as provided above. Leave every unstated field as null."
+        "4. If the caller clearly and unambiguously names a well-known car model whose manufacturer is certain "
+        "(e.g., 'ساینا'/'ساینا اتومات'/'کوییک'/'تیبا'/'شاهین'/'پراید' -> make='سایپا'; "
+        "'تارا'/'دنا'/'رانا'/'سمند'/'سورن' -> make='ایران خودرو'; "
+        "'پژو 207'/'پژو 206'/'پارس' -> make='پژو'; "
+        "'کرولا'/'کمری'/'RAV4'/'یاریس' -> make='تویوتا'; "
+        "'سوناتا'/'توسان'/'النترا'/'سانتافه' -> make='هیوندای'; "
+        "'سراتو'/'اپتیما'/'اسپورتیج'/'سورنتو' -> make='کیا'), "
+        "you MAY fill make with that certain canonical manufacturer even if the caller did not say the brand name explicitly. "
+        "NEVER do this when the transcript is noisy, cut off, ambiguous, or contains garbled ASR.\n"
+        "5. Set complete=true ONLY when intent='prefer' AND at least a clear make (explicit or unambiguously inferred from a clear stated model) "
+        "plus (body_type or model) are known without guessing.\n"
+        "6. Copy phone exactly as provided above. Leave every unstated field as null."
     )
     return system_instruction, user_prompt
 

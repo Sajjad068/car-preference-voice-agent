@@ -426,39 +426,69 @@
     $("btn-send-text").disabled = !enabled;
   }
 
-  let warnedMissingFaVoice = false;
+  let ttsAbortController = null;
+  let ttsObjectUrl = null;
 
-  function speakText(text) {
-    if (!$("toggle-tts").checked || !text || !("speechSynthesis" in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const selectedLang = $("asr-lang").value || "fa-IR";
-      const hasPersian = /[\u0600-\u06FF]/.test(text);
-      const targetLang = hasPersian ? "fa-IR" : selectedLang;
-      const voices = window.speechSynthesis.getVoices() || [];
-      const match =
-        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(targetLang.slice(0, 2))) ||
-        null;
-
-      if (hasPersian && !match) {
-        // Why: never let an English OS voice read Persian text aloud in garbled accents.
-        if (!warnedMissingFaVoice) {
-          warnedMissingFaVoice = true;
-          showToast(
-            "روی مرورگر/ویندوز شما صدای فارسی (TTS) نصب نیست؛ برای جلوگیری از خوانده شدن فارسی با لهجه انگلیسی، پخش صوتی غیرفعال شد.",
-            "warning",
-            7000
-          );
-        }
-        return;
+  function stopTtsAudio() {
+    if (ttsAbortController) {
+      ttsAbortController.abort();
+      ttsAbortController = null;
+    }
+    const player = $("tts-audio-player");
+    if (player) {
+      try {
+        player.pause();
+        player.removeAttribute("src");
+        player.load();
+      } catch {
+        // ignore audio reset errors
       }
+    }
+    if (ttsObjectUrl) {
+      URL.revokeObjectURL(ttsObjectUrl);
+      ttsObjectUrl = null;
+    }
+  }
 
-      const utt = new SpeechSynthesisUtterance(text);
-      utt.lang = targetLang;
-      if (match) utt.voice = match;
-      window.speechSynthesis.speak(utt);
-    } catch {
-      // TTS failures should never break call flow.
+  async function speakText(text) {
+    if (!$("toggle-tts").checked || !text || !text.trim()) return;
+    // Why: Gemini TTS is intentionally used ONLY in the interactive browser call tab.
+    stopTtsAudio();
+    const player = $("tts-audio-player");
+    if (!player) return;
+
+    const controller = new AbortController();
+    ttsAbortController = controller;
+    try {
+      const resp = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text.trim() }),
+        signal: controller.signal,
+      });
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => null);
+        throw new Error((errData && errData.detail) || `HTTP ${resp.status}`);
+      }
+      const blob = await resp.blob();
+      if (controller.signal.aborted || !$("toggle-tts").checked) return;
+      ttsObjectUrl = URL.createObjectURL(blob);
+      player.src = ttsObjectUrl;
+      player.onended = () => {
+        if (ttsObjectUrl) {
+          URL.revokeObjectURL(ttsObjectUrl);
+          ttsObjectUrl = null;
+        }
+      };
+      await player.play();
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      // TTS failures must never break the ongoing call flow.
+      showToast(`پخش صوتی Gemini TTS انجام نشد: ${err.message || err}`, "warning", 5000);
+    } finally {
+      if (ttsAbortController === controller) {
+        ttsAbortController = null;
+      }
     }
   }
 

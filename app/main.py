@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -33,6 +33,7 @@ from app.db import (
     update_phone_flag,
 )
 from app.eval_runner import compare_prompt_versions, load_eval_cases, run_eval_suite
+from app.gemini_client import GeminiAPIError, GeminiClient
 from app.prompt_manager import diff_prompts, list_versions, load_prompt, save_prompt
 from app.scheduler import run_daily_job, start_scheduler, stop_scheduler
 from app.schemas import PhoneFlag
@@ -94,6 +95,11 @@ class SavePromptRequest(BaseModel):
 class RunEvalRequest(BaseModel):
     prompt_version: str = Field(default="v1.1", min_length=1, max_length=40)
     use_live_gemini: bool = True
+
+
+class TTSRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=600)
+    voice_name: Optional[str] = Field(default=None, max_length=60)
 
 
 # --- Lifespan ---
@@ -174,6 +180,28 @@ def api_health() -> dict[str, Any]:
 
 
 # --- Phone Numbers ---
+
+
+@app.post("/api/tts")
+async def api_tts(payload: TTSRequest) -> Response:
+    """Synthesize spoken audio for interactive browser calls via Gemini TTS (never called by eval/daily_job)."""
+    try:
+        audio_bytes, mime_type = await run_in_threadpool(
+            GeminiClient().synthesize_speech,
+            text=payload.text,
+            voice_name=payload.voice_name,
+        )
+        return Response(
+            content=audio_bytes,
+            media_type=mime_type,
+            headers={"Cache-Control": "no-store"},
+        )
+    except GeminiAPIError as exc:
+        logger.warning("Gemini TTS failed: %s", exc)
+        raise HTTPException(status_code=502, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Unexpected TTS error")
+        raise HTTPException(status_code=502, detail=f"خطا در تولید صوت: {exc}")
 
 
 @app.get("/api/phones")

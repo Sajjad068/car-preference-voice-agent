@@ -270,9 +270,9 @@
         <div class="card-header">
           <h2>مکالمه زنده و ترنسکریپت</h2>
           <div class="voice-options">
-            <label class="toggle-chip" title="پخش صوتی پاسخ ایجنت با مرورگر">
+            <label class="toggle-chip" title="پخش صوتی پاسخ ایجنت با Gemini TTS (فقط تماس تعاملی)">
               <input id="toggle-tts" type="checkbox" checked />
-              <span>پخش صوتی ایجنت (TTS)</span>
+              <span>پخش صوتی ایجنت (Gemini TTS)</span>
             </label>
             <select id="asr-lang" class="compact-select" title="زبان تشخیص گفتار مرورگر">
               <option value="fa-IR">فارسی (fa-IR)</option>
@@ -288,6 +288,7 @@
         </div>
 
         <div id="interim-bar" class="interim-bar" style="display:none;"></div>
+        <audio id="tts-audio-player" preload="none" style="display:none;"></audio>
 
         <div class="voice-controls">
           <div class="mic-group">

@@ -55,6 +55,10 @@ class Settings:
     gemini_interactions_url: str = (
         "https://generativelanguage.googleapis.com/v1beta/interactions"
     )
+    gemini_tts_model: str = "gemini-3.8-flash-lite-tts"
+    gemini_tts_base_url: str = (
+        "https://generativelanguage.googleapis.com/v1beta/models"
+    )
     daily_job_time: str = "09:00"
     timezone: str = "Asia/Tehran"
     db_path: Path = BASE_DIR / "data" / "hw3.db"
@@ -85,6 +89,14 @@ def get_settings() -> Settings:
             "GEMINI_INTERACTIONS_URL",
             "https://generativelanguage.googleapis.com/v1beta/interactions",
         ).strip(),
+        gemini_tts_model=os.getenv(
+            "GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts"
+        ).strip()
+        or "gemini-3.8-flash-lite-tts",
+        gemini_tts_base_url=os.getenv(
+            "GEMINI_TTS_BASE_URL",
+            "https://generativelanguage.googleapis.com/v1beta/models",
+        ).strip().rstrip("/"),
         daily_job_time=os.getenv("DAILY_JOB_TIME", "09:00").strip() or "09:00",
         timezone=os.getenv("TIMEZONE", "Asia/Tehran").strip() or "Asia/Tehran",
         db_path=_resolve_path(os.getenv("DB_PATH", ""), "data/hw3.db"),

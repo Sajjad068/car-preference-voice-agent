@@ -321,3 +321,56 @@ def test_eval_suite_and_compare_prompt_versions(isolated_env):
     assert comparison["summary"]["broke"] == 0
     assert "prompts/v1.0.md" in comparison["prompt_diff"]
     assert Path(comparison["report_path"]).exists()
+
+
+def test_prompts_guide_user_and_allow_clean_model_inference(isolated_env):
+    from app.prompt_manager import load_prompt
+
+    v11_text = load_prompt("v1.1")["content"]
+    assert "ثبت شد" in v11_text
+    assert "Never say" in v11_text
+
+    _, turn_prompt = voice_agent._build_turn_prompt(
+        prompt_version="v1.1",
+        number="+989120000101",
+        transcript=[{"turn_index": 0, "role": "user", "text": "یه شاسی‌بلند میخوام"}],
+        detected_flags=[],
+    )
+    assert "ثبت شد" in turn_prompt
+    assert "Default language is Persian" in turn_prompt
+
+    _, extract_prompt = voice_agent._build_extraction_prompt(
+        "+989120000101",
+        [{"turn_index": 0, "role": "user", "text": "ساینا اتومات می‌خوام"}],
+    )
+    assert "ساینا" in extract_prompt
+    assert "سایپا" in extract_prompt
+    assert "تارا" in extract_prompt
+    assert "ایران خودرو" in extract_prompt
+    assert "NEVER do this when the transcript is noisy" in extract_prompt
+
+
+def test_api_tts_endpoint_returns_wav_and_handles_error(monkeypatch):
+    from fastapi.testclient import TestClient
+    from unittest.mock import patch
+
+    from app.gemini_client import GeminiAPIError
+    from app.main import app
+
+    monkeypatch.setenv("ENABLE_SCHEDULER", "false")
+    client = TestClient(app)
+
+    fake_wav = b"RIFF0000WAVEfmt "
+    with patch("app.main.GeminiClient.synthesize_speech", return_value=(fake_wav, "audio/wav")):
+        resp = client.post("/api/tts", json={"text": "سلام، چطور کمک کنم؟"})
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("audio/wav")
+    assert resp.content == fake_wav
+
+    with patch(
+        "app.main.GeminiClient.synthesize_speech",
+        side_effect=GeminiAPIError("TTS quota error"),
+    ):
+        err_resp = client.post("/api/tts", json={"text": "سلام"})
+    assert err_resp.status_code == 502
+    assert "TTS quota error" in err_resp.json()["detail"]

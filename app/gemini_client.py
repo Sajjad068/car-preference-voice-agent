@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import base64
+import io
 import logging
 import math
 import re
 import time
+import wave
 from typing import Any
 
 import httpx
@@ -55,6 +57,8 @@ class GeminiClient:
             if interactions_url is not None
             else settings.gemini_interactions_url
         ).strip()
+        self.tts_model = settings.gemini_tts_model
+        self.tts_base_url = settings.gemini_tts_base_url
         self.timeout_seconds = (
             float(timeout_seconds)
             if timeout_seconds is not None
@@ -296,3 +300,90 @@ class GeminiClient:
                     f"پشتیبانی فرمت صوتی ({clean_mime}) در Gemini Interactions API رد شد: {exc}"
                 ) from exc
             raise
+
+    @staticmethod
+    def _wrap_pcm_as_wav(pcm_bytes: bytes, mime_type: str) -> bytes:
+        """تبدیل صوت خام PCM (در صورت برگشت audio/L16) به WAV قابل پخش در تگ <audio>."""
+        rate_match = re.search(r"rate=(\d+)", mime_type, flags=re.IGNORECASE)
+        sample_rate = int(rate_match.group(1)) if rate_match else 24000
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as wav_file:
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(sample_rate)
+            wav_file.writeframes(pcm_bytes)
+        return buf.getvalue()
+
+    def synthesize_speech(
+        self,
+        text: str,
+        model: str | None = None,
+        voice_name: str | None = None,
+    ) -> tuple[bytes, str]:
+        """تولید صوت فارسی/انگلیسی با Gemini generateContent TTS (خروجی audio/wav)."""
+        if not self.api_key:
+            raise GeminiAPIError(
+                "متغیر GEMINI_API_KEY تنظیم نشده است. لطفاً کلید را در فایل HW3/.env قرار دهید."
+            )
+
+        clean_text = (text or "").strip()
+        if not clean_text:
+            raise GeminiAPIError("متن ورودی برای تبدیل به صوت خالی است.")
+        if len(clean_text) > 600:
+            clean_text = clean_text[:600]
+
+        tts_model = (model or self.tts_model).strip()
+        url = f"{self.tts_base_url}/{tts_model}:generateContent"
+        gen_config: dict[str, Any] = {"responseModalities": ["AUDIO"]}
+        if voice_name and voice_name.strip():
+            gen_config["speechConfig"] = {
+                "voiceConfig": {
+                    "prebuiltVoiceConfig": {"voiceName": voice_name.strip()}
+                }
+            }
+
+        payload = {
+            "contents": [{"parts": [{"text": clean_text}]}],
+            "generationConfig": gen_config,
+        }
+        headers = {
+            "x-goog-api-key": self.api_key,
+            "Content-Type": "application/json",
+        }
+
+        try:
+            with httpx.Client(timeout=httpx.Timeout(max(self.timeout_seconds, 20.0))) as client:
+                response = client.post(url, headers=headers, json=payload)
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            raise GeminiAPIError(
+                f"خطای شبکه/timeout در Gemini TTS ({tts_model}): {self._sanitize_error(str(exc))}"
+            ) from exc
+
+        if response.status_code != 200:
+            raise GeminiAPIError(
+                f"خطای Gemini TTS ({tts_model}): HTTP {response.status_code} - "
+                f"{self._sanitize_error(response.text)}"
+            )
+
+        try:
+            data = response.json()
+            candidates = data.get("candidates") or []
+            parts = candidates[0]["content"]["parts"]
+            inline = next(p["inlineData"] for p in parts if isinstance(p, dict) and "inlineData" in p)
+            raw_b64 = inline["data"]
+            mime_type = str(inline.get("mimeType") or "audio/wav").strip()
+            audio_bytes = base64.b64decode(raw_b64)
+        except (ValueError, KeyError, IndexError, StopIteration, TypeError) as exc:
+            raise GeminiAPIError(f"ساختار پاسخ صوتی Gemini TTS نامعتبر است: {exc}") from exc
+
+        if not audio_bytes:
+            raise GeminiAPIError("پاسخ صوتی Gemini TTS خالی است.")
+
+        lower_mime = mime_type.lower()
+        if lower_mime.startswith("audio/l16") or lower_mime.startswith("audio/pcm"):
+            audio_bytes = self._wrap_pcm_as_wav(audio_bytes, mime_type)
+            mime_type = "audio/wav"
+
+        self.last_model_used = tts_model
+        self.last_error = None
+        return audio_bytes, mime_type

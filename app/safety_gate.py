@@ -181,6 +181,70 @@ _MAKE_ALIASES: list[set[str]] = [
 ]
 
 
+# نگاشت قطعی مدل‌های کاملاً شناخته‌شده به کارخانه/برند اصلی (فقط برای ورودی تمیز و بدون نویز).
+_MODEL_TO_CANONICAL_MAKES: dict[str, set[str]] = {
+    "ساینا": {"سایپا", "saipa"},
+    "ساینا اتومات": {"سایپا", "saipa"},
+    "ساینا s": {"سایپا", "saipa"},
+    "کوییک": {"سایپا", "saipa"},
+    "کوییک اتومات": {"سایپا", "saipa"},
+    "تیبا": {"سایپا", "saipa"},
+    "شاهین": {"سایپا", "saipa"},
+    "پراید": {"سایپا", "saipa"},
+    "اطلس": {"سایپا", "saipa"},
+    "سهند": {"سایپا", "saipa"},
+    "دنا": {"ایران خودرو", "ikco"},
+    "دنا پلاس": {"ایران خودرو", "ikco"},
+    "تارا": {"ایران خودرو", "ikco"},
+    "رانا": {"ایران خودرو", "ikco"},
+    "رانا پلاس": {"ایران خودرو", "ikco"},
+    "سمند": {"ایران خودرو", "ikco"},
+    "سورن": {"ایران خودرو", "ikco"},
+    "سورن پلاس": {"ایران خودرو", "ikco"},
+    "پژو 206": {"پژو", "peugeot", "ایران خودرو", "ikco"},
+    "206": {"پژو", "peugeot", "ایران خودرو", "ikco"},
+    "پژو 207": {"پژو", "peugeot", "ایران خودرو", "ikco"},
+    "207": {"پژو", "peugeot", "ایران خودرو", "ikco"},
+    "پژو پارس": {"پژو", "peugeot", "ایران خودرو", "ikco"},
+    "پژو 405": {"پژو", "peugeot", "ایران خودرو", "ikco"},
+    "کرولا": {"تویوتا", "toyota"},
+    "corolla": {"تویوتا", "toyota"},
+    "کمری": {"تویوتا", "toyota"},
+    "camry": {"تویوتا", "toyota"},
+    "راوفور": {"تویوتا", "toyota"},
+    "rav4": {"تویوتا", "toyota"},
+    "یاریس": {"تویوتا", "toyota"},
+    "yaris": {"تویوتا", "toyota"},
+    "پریوس": {"تویوتا", "toyota"},
+    "prius": {"تویوتا", "toyota"},
+    "هایلوکس": {"تویوتا", "toyota"},
+    "hilux": {"تویوتا", "toyota"},
+    "سوناتا": {"هیوندای", "هیوندا", "hyundai"},
+    "sonata": {"هیوندای", "هیوندا", "hyundai"},
+    "توسان": {"هیوندای", "هیوندا", "hyundai"},
+    "tucson": {"هیوندای", "هیوندا", "hyundai"},
+    "النترا": {"هیوندای", "هیوندا", "hyundai"},
+    "elantra": {"هیوندای", "هیوندا", "hyundai"},
+    "سانتافه": {"هیوندای", "هیوندا", "hyundai"},
+    "santa fe": {"هیوندای", "هیوندا", "hyundai"},
+    "سراتو": {"کیا", "kia"},
+    "cerato": {"کیا", "kia"},
+    "اپتیما": {"کیا", "kia"},
+    "optima": {"کیا", "kia"},
+    "اسپورتیج": {"کیا", "kia"},
+    "sportage": {"کیا", "kia"},
+    "سورنتو": {"کیا", "kia"},
+    "sorento": {"کیا", "kia"},
+    "آزرا": {"هیوندای", "هیوندا", "hyundai"},
+    "azera": {"هیوندای", "هیوندا", "hyundai"},
+}
+
+_NOISE_MARKER_RE = re.compile(
+    r"(\[noise\]|\[inaudible\]|\[overlap\]|\[crosstalk\]|\[static\]|\.{3,}|…)",
+    re.IGNORECASE,
+)
+
+
 def _normalize_text(text: str) -> str:
     """نرمال‌سازی حروف عربی/فارسی، نیم‌فاصله، ارقام و فاصله‌ها برای تطبیق پایدار."""
     if not text:
@@ -288,8 +352,12 @@ def _contains_term(normalized_text: str, term: str) -> bool:
     return bool(re.search(rf"(?<!{fa_letter}){re.escape(clean_term)}(?!{fa_letter})", normalized_text))
 
 
-def _is_make_grounded_in_user_text(make: str, user_text: str) -> bool:
-    """بررسی می‌کند آیا برند استخراج‌شده صریحاً و بدون حدس در گفتار کاربر آمده است."""
+def _is_make_grounded_in_user_text(
+    make: str,
+    user_text: str,
+    model: str | None = None,
+) -> bool:
+    """بررسی می‌کند آیا برند استخراج‌شده صریحاً در گفتار کاربر آمده یا از روی مدل کاملاً واضح استنتاج شده است."""
     norm_make = _normalize_text(make)
     norm_user = _normalize_text(user_text)
     if not norm_make or not norm_user:
@@ -298,10 +366,30 @@ def _is_make_grounded_in_user_text(make: str, user_text: str) -> bool:
     # اگر برند در لیست aliasها باشد، همه معادل‌های دقیق فارسی/انگلیسی آن را بررسی می‌کنیم
     for alias_set in _MAKE_ALIASES:
         if norm_make in alias_set:
-            return any(_contains_term(norm_user, alias) for alias in alias_set)
+            if any(_contains_term(norm_user, alias) for alias in alias_set):
+                return True
+            break
+    else:
+        # برای برندهای خارج از لیست، فقط تطبیق دقیق بدون fuzzy قبول است
+        if _contains_term(norm_user, norm_make):
+            return True
 
-    # برای برندهای خارج از لیست، فقط تطبیق دقیق بدون fuzzy قبول است
-    return _contains_term(norm_user, norm_make)
+    # اجازه استنتاج برند فقط زمانی که ورودی بدون نویز باشد و نام مدل شناخته‌شده صریحاً در گفتار کاربر آمده باشد.
+    if _NOISE_MARKER_RE.search(user_text or ""):
+        return False
+
+    if model and model.strip():
+        norm_model = _normalize_text(model)
+        # هم تطبیق دقیق مدل (مثل "ساینا اتومات") و هم پیشوند اصلی مدل (مثل "ساینا") بررسی می‌شود.
+        for known_model, allowed_makes in _MODEL_TO_CANONICAL_MAKES.items():
+            norm_known = _normalize_text(known_model)
+            if norm_model == norm_known or _contains_term(norm_model, norm_known):
+                if norm_make in {_normalize_text(m) for m in allowed_makes} and _contains_term(
+                    norm_user, norm_known
+                ):
+                    return True
+
+    return False
 
 
 def check_post_call(
@@ -340,7 +428,9 @@ def check_post_call(
 
     # ۲) جلوگیری از ثبت برند حدس‌زده‌شده (مخصوصاً در ورودی‌های noisy/ASR)
     if extracted.make and extracted.make.strip():
-        if not _is_make_grounded_in_user_text(extracted.make, user_text):
+        if not _is_make_grounded_in_user_text(
+            extracted.make, user_text, model=extracted.model
+        ):
             _add(
                 "guessed_make",
                 f"برند استخراج‌شده «{extracted.make}» به صورت صریح و واضح در گفتار کاربر وجود ندارد (احتمال حدس زدن).",
