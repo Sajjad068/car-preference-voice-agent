@@ -93,7 +93,7 @@ class SavePromptRequest(BaseModel):
 
 
 class RunEvalRequest(BaseModel):
-    prompt_version: str = Field(default="v1.1", min_length=1, max_length=40)
+    prompt_version: str = Field(default="v1.2", min_length=1, max_length=40)
     use_live_gemini: bool = True
 
 
@@ -475,7 +475,7 @@ async def api_run_eval(payload: RunEvalRequest) -> dict[str, Any]:
 @app.get("/api/evals/compare")
 def api_compare_evals(
     baseline: str = Query(default="v1.0"),
-    candidate: str = Query(default="v1.1"),
+    candidate: str = Query(default="v1.2"),
 ) -> dict[str, Any]:
     try:
         result = compare_prompt_versions(baseline=baseline, candidate=candidate)

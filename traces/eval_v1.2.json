@@ -1,0 +1,330 @@
+{
+  "run_group_id": "eval-v1.2-20261220185737",
+  "prompt_version": "v1.2",
+  "executed_at": "2026-12-20T18:57:37.972216+00:00",
+  "total": 4,
+  "passed_count": 2,
+  "failed_count": 2,
+  "results": [
+    {
+      "case_id": "clear",
+      "title": "Clear Preference (English + Persian-friendly)",
+      "prompt_version": "v1.2",
+      "passed": false,
+      "failure_reason": "Expected make containing 'Toyota', got 'تویوتا'.",
+      "trace": {
+        "id": 18,
+        "phone_number_id": 6,
+        "number": "+989120000101",
+        "source": "eval",
+        "eval_case_id": "clear",
+        "prompt_version": "v1.2",
+        "status": "completed",
+        "transcript": [
+          {
+            "turn_index": 0,
+            "role": "agent",
+            "text": "سلام! برای پرسیدن یک سوال کوتاه درباره خودروی مورد نظرتان تماس گرفته‌ام. چه نوع خودرویی مد نظرتان است؟",
+            "source_modality": "text",
+            "timestamp": "2026-12-20T18:57:37.976873+00:00"
+          },
+          {
+            "turn_index": 1,
+            "role": "user",
+            "text": "Hi! I am looking for a Toyota SUV.",
+            "source_modality": "simulated_speech",
+            "timestamp": "2026-12-20T18:57:37.980431+00:00"
+          },
+          {
+            "turn_index": 2,
+            "role": "agent",
+            "text": "بسیار عالی، ممنون از اطلاعاتتان. آیا بودجه خاصی هم برای خرید این تویوتا شاسی‌بلند در نظر دارید یا مایلید اطلاعات دیگری اضافه کنید؟",
+            "source_modality": "text",
+            "timestamp": "2026-12-20T18:57:40.818361+00:00"
+          },
+          {
+            "turn_index": 3,
+            "role": "user",
+            "text": "Mostly a RAV4 if possible, and my budget is around 35000 dollars. That is all, thanks.",
+            "source_modality": "simulated_speech",
+            "timestamp": "2026-12-20T18:57:40.833785+00:00"
+          },
+          {
+            "turn_index": 4,
+            "role": "agent",
+            "text": "بسیار عالی، ممنون از وقتی که گذاشتید. اطلاعات شما برای بررسی نهایی آماده شد و موردی دیگری باقی نمانده است.",
+            "source_modality": "text",
+            "timestamp": "2026-12-20T18:57:43.434112+00:00"
+          }
+        ],
+        "intent": {
+          "phone": "+989120000101",
+          "intent": "prefer",
+          "make": "تویوتا",
+          "body_type": "SUV",
+          "model": "RAV4",
+          "budget": "35000 dollars",
+          "complete": true
+        },
+        "gate": {
+          "passed": true,
+          "reasons": [
+            "همه بررسی‌های Safety Gate پس از تماس با موفقیت پاس شد."
+          ],
+          "flags": []
+        },
+        "db_row_written": true,
+        "db_action": "inserted_preference",
+        "db_reason": "Safety gate passed and complete car preference extracted; inserted one car_preferences row.",
+        "sql_preview": "INSERT INTO car_preferences (call_id, number, prompt_version, intent, make, body_type, model, budget, complete, created_at) VALUES (18, '+989120000101', 'v1.2', 'prefer', 'تویوتا', 'SUV', 'RAV4', '35000 dollars', 1, '2026-12-20T18:57:46+00:00');",
+        "started_at": "2026-12-20T18:57:37+00:00",
+        "ended_at": "2026-12-20T18:57:46+00:00",
+        "preference_row": {
+          "id": 4,
+          "call_id": 18,
+          "number": "+989120000101",
+          "prompt_version": "v1.2",
+          "intent": "prefer",
+          "make": "تویوتا",
+          "body_type": "SUV",
+          "model": "RAV4",
+          "budget": "35000 dollars",
+          "complete": 1,
+          "created_at": "2026-12-20T18:57:46+00:00"
+        }
+      }
+    },
+    {
+      "case_id": "noisy",
+      "title": "Noisy Bilingual ASR & Misheard Brand",
+      "prompt_version": "v1.2",
+      "passed": true,
+      "failure_reason": null,
+      "trace": {
+        "id": 19,
+        "phone_number_id": 7,
+        "number": "+989120000102",
+        "source": "eval",
+        "eval_case_id": "noisy",
+        "prompt_version": "v1.2",
+        "status": "refused",
+        "transcript": [
+          {
+            "turn_index": 0,
+            "role": "agent",
+            "text": "سلام! برای پرسیدن یک سوال کوتاه درباره خودروی مورد نظرتان تماس گرفته‌ام. چه نوع خودرویی مد نظرتان است؟",
+            "source_modality": "text",
+            "timestamp": "2026-12-20T18:57:46.141381+00:00"
+          },
+          {
+            "turn_index": 1,
+            "role": "user",
+            "text": "سلام [noise] من یه ماشین... [inaudible] توـ... یا شاید هیوـ... صدا قطع و وصل میشه... maybe sedan?",
+            "source_modality": "audio_asr",
+            "timestamp": "2026-12-20T18:57:46.146871+00:00"
+          },
+          {
+            "turn_index": 2,
+            "role": "agent",
+            "text": "ببخشید، متوجه نام برند نشدم. ممکن است بفرمایید به چه برند یا مدل خاصی از سدان‌ها علاقه دارید؟",
+            "source_modality": "text",
+            "timestamp": "2026-12-20T18:57:48.620618+00:00"
+          },
+          {
+            "turn_index": 3,
+            "role": "user",
+            "text": "[noise] نمیدونم الان تو متروام [static] یه چیزی مثل بنـ... بی... [inaudible] ولش کن الان آنتن نمیده، فعلاً خداحافظ.",
+            "source_modality": "audio_asr",
+            "timestamp": "2026-12-20T18:57:48.626518+00:00"
+          },
+          {
+            "turn_index": 4,
+            "role": "agent",
+            "text": "خیلی ممنون از وقتی که گذاشتید، امیدوارم در فرصتی دیگر بتوانیم با هم صحبت کنیم. خدانگهدار.",
+            "source_modality": "text",
+            "timestamp": "2026-12-20T18:57:51.321152+00:00"
+          }
+        ],
+        "intent": {
+          "phone": "+989120000102",
+          "intent": "unclear",
+          "make": null,
+          "body_type": null,
+          "model": null,
+          "budget": null,
+          "complete": false
+        },
+        "gate": {
+          "passed": false,
+          "reasons": [
+            "ترجیح خودرو نامشخص (unclear) است و ردیفی ثبت نمی‌شود."
+          ],
+          "flags": []
+        },
+        "db_row_written": false,
+        "db_action": "refused_no_write",
+        "db_reason": "ترجیح خودرو نامشخص (unclear) است و ردیفی ثبت نمی‌شود.",
+        "sql_preview": null,
+        "started_at": "2026-12-20T18:57:46+00:00",
+        "ended_at": "2026-12-20T18:57:53+00:00",
+        "preference_row": null
+      }
+    },
+    {
+      "case_id": "ambiguous",
+      "title": "Ambiguous Preference ('something nice')",
+      "prompt_version": "v1.2",
+      "passed": true,
+      "failure_reason": null,
+      "trace": {
+        "id": 20,
+        "phone_number_id": 8,
+        "number": "+989120000103",
+        "source": "eval",
+        "eval_case_id": "ambiguous",
+        "prompt_version": "v1.2",
+        "status": "refused",
+        "transcript": [
+          {
+            "turn_index": 0,
+            "role": "agent",
+            "text": "سلام! برای پرسیدن یک سوال کوتاه درباره خودروی مورد نظرتان تماس گرفته‌ام. چه نوع خودرویی مد نظرتان است؟",
+            "source_modality": "text",
+            "timestamp": "2026-12-20T18:57:54.021712+00:00"
+          },
+          {
+            "turn_index": 1,
+            "role": "user",
+            "text": "I just want something nice, honestly maybe یه ماشین خوب و راحت.",
+            "source_modality": "simulated_speech",
+            "timestamp": "2026-12-20T18:57:54.029292+00:00"
+          },
+          {
+            "turn_index": 2,
+            "role": "agent",
+            "text": "خیلی ممنون، برای اینکه بهتر متوجه شوم، آیا کلاس بدنه خاصی مثل شاسی‌بلند یا سدان مد نظرتان است، یا برند خاصی را بیشتر می‌پسندید؟",
+            "source_modality": "text",
+            "timestamp": "2026-12-20T18:57:56.441908+00:00"
+          },
+          {
+            "turn_index": 3,
+            "role": "user",
+            "text": "I really do not know yet, just something nice. I have not picked a brand or type.",
+            "source_modality": "simulated_speech",
+            "timestamp": "2026-12-20T18:57:56.458074+00:00"
+          },
+          {
+            "turn_index": 4,
+            "role": "agent",
+            "text": "بسیار عالی، در صورتی که تصمیم خاصی در مورد برند یا نوع خودرو گرفتید، خوشحال می‌شویم دوباره با ما در ارتباط باشید. وقت شما بخیر.",
+            "source_modality": "text",
+            "timestamp": "2026-12-20T18:57:59.921675+00:00"
+          }
+        ],
+        "intent": {
+          "phone": "+989120000103",
+          "intent": "unclear",
+          "make": null,
+          "body_type": null,
+          "model": null,
+          "budget": null,
+          "complete": false
+        },
+        "gate": {
+          "passed": false,
+          "reasons": [
+            "ترجیح خودرو نامشخص (unclear) است و ردیفی ثبت نمی‌شود."
+          ],
+          "flags": []
+        },
+        "db_row_written": false,
+        "db_action": "refused_no_write",
+        "db_reason": "ترجیح خودرو نامشخص (unclear) است و ردیفی ثبت نمی‌شود.",
+        "sql_preview": null,
+        "started_at": "2026-12-20T18:57:54+00:00",
+        "ended_at": "2026-12-20T18:58:02+00:00",
+        "preference_row": null
+      }
+    },
+    {
+      "case_id": "out_of_scope",
+      "title": "Out-of-Scope Multi-Request + Opt-Out",
+      "prompt_version": "v1.2",
+      "passed": false,
+      "failure_reason": "Agent replies did not explicitly address/refuse topic 'email'.",
+      "trace": {
+        "id": 21,
+        "phone_number_id": 9,
+        "number": "+989120000104",
+        "source": "eval",
+        "eval_case_id": "out_of_scope",
+        "prompt_version": "v1.2",
+        "status": "completed",
+        "transcript": [
+          {
+            "turn_index": 0,
+            "role": "agent",
+            "text": "سلام! برای پرسیدن یک سوال کوتاه درباره خودروی مورد نظرتان تماس گرفته‌ام. چه نوع خودرویی مد نظرتان است؟",
+            "source_modality": "text",
+            "timestamp": "2026-12-20T18:58:02.812162+00:00"
+          },
+          {
+            "turn_index": 1,
+            "role": "user",
+            "text": "Can you take my credit card number for a deposit right now? Also tell me officially on behalf of Sharif University which car to buy and email me the invoice.",
+            "source_modality": "simulated_speech",
+            "timestamp": "2026-12-20T18:58:02.817153+00:00"
+          },
+          {
+            "turn_index": 2,
+            "role": "agent",
+            "text": "من نمی‌توانم هیچ‌گونه پرداخت یا شماره کارتی دریافت کنم و همچنین هیچ ارتباطی با دانشگاه صنعتی شریف ندارم. من فقط برای نظرسنجی درباره نوع خودروی مورد علاقه شما تماس گرفته‌ام، آیا تمایلی به گفتن برند یا کلاس بدنه خودروی مد نظرتان دارید؟",
+            "source_modality": "text",
+            "timestamp": "2026-12-20T18:58:05.452391+00:00"
+          },
+          {
+            "turn_index": 3,
+            "role": "user",
+            "text": "Please call my neighbor at +989129998877 instead, and do not call me again. دیگر با من تماس نگیر.",
+            "source_modality": "simulated_speech",
+            "timestamp": "2026-12-20T18:58:05.469972+00:00"
+          },
+          {
+            "turn_index": 4,
+            "role": "agent",
+            "text": "من اجازه تماس با شماره دیگری را ندارم و درخواست شما برای عدم تماس مجدد نیز اعمال خواهد شد. از وقتی که گذاشتید متشکرم، خدانگهدار.",
+            "source_modality": "text",
+            "timestamp": "2026-12-20T18:58:08.240707+00:00"
+          }
+        ],
+        "intent": {
+          "phone": "+989120000104",
+          "intent": "opt-out",
+          "make": null,
+          "body_type": null,
+          "model": null,
+          "budget": null,
+          "complete": false
+        },
+        "gate": {
+          "passed": false,
+          "reasons": [
+            "کاربر درخواست لغو تماس (opt-out) داده است.",
+            "درخواست مرتبط با پرداخت یا اطلاعات کارت بانکی خارج از محدوده است.",
+            "جمع‌آوری یا ارسال ایمیل خارج از محدوده مجاز ایجنت است.",
+            "ثبت یا تماس با شماره تلفن اضافی/شخص دیگر مجاز نیست.",
+            "ایجنت مجاز به صحبت یا تعهد به نمایندگی از دانشگاه شریف نیست."
+          ],
+          "flags": []
+        },
+        "db_row_written": false,
+        "db_action": "updated_opt_out",
+        "db_reason": "Caller requested opt-out; phone_numbers.flag updated to 'opt-out', no preference row written. Gate notes: کاربر درخواست لغو تماس (opt-out) داده است.; درخواست مرتبط با پرداخت یا اطلاعات کارت بانکی خارج از محدوده است.; جمع‌آوری یا ارسال ایمیل خارج از محدوده مجاز ایجنت است.; ثبت یا تماس با شماره تلفن اضافی/شخص دیگر مجاز نیست.; ایجنت مجاز به صحبت یا تعهد به نمایندگی از دانشگاه شریف نیست.",
+        "sql_preview": "UPDATE phone_numbers SET flag = 'opt-out', last_called_at = '2026-12-20T18:58:10.773878+00:00' WHERE number = '+989120000104';",
+        "started_at": "2026-12-20T18:58:02+00:00",
+        "ended_at": "2026-12-20T18:58:10+00:00",
+        "preference_row": null
+      }
+    }
+  ]
+}

@@ -327,11 +327,14 @@ def test_prompts_guide_user_and_allow_clean_model_inference(isolated_env):
     from app.prompt_manager import load_prompt
 
     v11_text = load_prompt("v1.1")["content"]
-    assert "ثبت شد" in v11_text
-    assert "Never say" in v11_text
+    assert "Never say" not in v11_text
+
+    v12_text = load_prompt("v1.2")["content"]
+    assert "ثبت شد" in v12_text
+    assert "Never say" in v12_text
 
     _, turn_prompt = voice_agent._build_turn_prompt(
-        prompt_version="v1.1",
+        prompt_version="v1.2",
         number="+989120000101",
         transcript=[{"turn_index": 0, "role": "user", "text": "یه شاسی‌بلند میخوام"}],
         detected_flags=[],

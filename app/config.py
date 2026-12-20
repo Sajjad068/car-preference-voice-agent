@@ -64,7 +64,7 @@ class Settings:
     db_path: Path = BASE_DIR / "data" / "hw3.db"
     host: str = "0.0.0.0"
     port: int = 8000
-    active_prompt_version: str = "v1.1"
+    active_prompt_version: str = "v1.2"
     prompts_dir: Path = BASE_DIR / "prompts"
     traces_dir: Path = BASE_DIR / "traces"
     evals_dir: Path = BASE_DIR / "evals"
@@ -102,8 +102,8 @@ def get_settings() -> Settings:
         db_path=_resolve_path(os.getenv("DB_PATH", ""), "data/hw3.db"),
         host=os.getenv("HOST", "0.0.0.0").strip() or "0.0.0.0",
         port=int(raw_port) if raw_port.strip().isdigit() else 8000,
-        active_prompt_version=os.getenv("ACTIVE_PROMPT_VERSION", "v1.1").strip()
-        or "v1.1",
+        active_prompt_version=os.getenv("ACTIVE_PROMPT_VERSION", "v1.2").strip()
+        or "v1.2",
         prompts_dir=_resolve_path(os.getenv("PROMPTS_DIR", ""), "prompts"),
         traces_dir=_resolve_path(os.getenv("TRACES_DIR", ""), "traces"),
         evals_dir=_resolve_path(os.getenv("EVALS_DIR", ""), "evals"),

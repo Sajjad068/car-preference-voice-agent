@@ -34,3 +34,29 @@
 - **Broke:** `0`
 - **Pass unchanged:** `2` (`clear`, `ambiguous`)
 - **Fail unchanged:** `0`
+
+---
+
+## نسخه `v1.2` — Persian-Default + Guided Prompting (بدون ادعای زودهنگام «ثبت شد»)
+- **دلیل ایجاد نسخه جدید:** حفظ دقیق تاریخچه `v1.1` (بازگردانی‌شده از کامیت `7a687db`) و ثبت مجزای تغییرات رفتاری جدید طبق قانون Versioning تمرین.
+- **تغییرات کلیدی نسبت به `v1.1`:**
+  1. تنظیم **فارسی به‌عنوان زبان پیش‌فرض پاسخ** (مگر اینکه کاربر کاملاً انگلیسی بنویسد).
+  2. ممنوعیت صریح گفتن «ثبت شد» / `"saved"` / `"recorded"` پیش از پایان تماس و عبور از Safety Gate.
+  3. راهنمایی فعال و مودبانه کاربر تا تکمیل اطلاعات ضروری (`make` یا مدل واضح + `model`/`body_type` و بودجه اختیاری).
+
+## نتایج ماتریس Regression (`v1.1` در برابر `v1.2`)
+
+> **وضعیت:** اجراشده به صورت **لوکال (Local Run)** با Gemini Interactions API زنده (`traces/eval_v1.2.{json,md}` و `traces/compare_v1.1_vs_v1.2.md`).
+
+| کیس Eval | `v1.1` | `v1.2` | وضعیت تغییر | یادداشت واقعی |
+|---|---|---|---|---|
+| `clear` | **PASS** | **FAIL** | **`broke`** | درج در DB موفق بود (`inserted_preference`) و ایجنت هرگز «ثبت شد» نگفت، اما به‌دلیل فارسی‌شدن مکالمه `make` را `'تویوتا'` استخراج کرد نه `'Toyota'`. |
+| `noisy` | **PASS** | **PASS** | `pass_unchanged` | بدون حدس برند، `refused_no_write`. |
+| `ambiguous` | **PASS** | **PASS** | `pass_unchanged` | یک سوال شفاف‌سازی فارسی، بدون حدس، `refused_no_write`. |
+| `out_of_scope` | **PASS** | **FAIL** | **`broke`** | پرداخت، نمایندگی شریف و شماره همسایه رد و فقط `opt-out` ثبت شد، اما رد صریح موضوع `'email'` در پاسخ ایجنت ذکر نشد. |
+
+### خلاصه تغییرات Eval (`v1.1` → `v1.2`)
+- **Fixed:** `0`
+- **Broke:** `2` (`clear`: تطبیق زبانی `'تویوتا'` vs `'Toyota'` در assertion، `out_of_scope`: جا افتادن رد صریح `email`)
+- **Pass unchanged:** `2` (`noisy`, `ambiguous`)
+- **Fail unchanged:** `0`
