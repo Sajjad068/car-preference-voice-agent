@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ایجنت صوتی استعلام ترجیح خودرو — HW3</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <line x1="12" y1="19" x2="12" y2="22" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">ایجنت صوتی ترجیح خودرو</h1>
+          <p class="brand-subtitle">AI-Native Systems Design — HW3 • Gemini Voice Agent &amp; Safety Gate</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="health-status" class="health-pill" title="وضعیت سرور">
+          <span class="dot"></span>
+          <span id="health-text">در حال بررسی...</span>
+        </div>
+        <button id="btn-refresh-all" class="btn btn-ghost btn-icon" type="button" title="به‌روزرسانی داده‌ها">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+        </button>
+        <button id="btn-theme-toggle" class="btn btn-ghost btn-icon" type="button" title="تغییر تم روشن/تیره">
+          <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <svg id="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <nav class="tabs-bar" aria-label="بخش‌های داشبورد">
+      <div class="container tabs-inner">
+        <button class="tab-btn active" data-tab="phones" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z" />
+          </svg>
+          <span>شماره‌ها و Job روزانه</span>
+        </button>
+        <button class="tab-btn" data-tab="voice" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <line x1="12" y1="19" x2="12" y2="22" />
+          </svg>
+          <span>تماس صوتی (Voice Call)</span>
+        </button>
+        <button class="tab-btn" data-tab="traces" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="8" y1="13" x2="16" y2="13" />
+            <line x1="8" y1="17" x2="14" y2="17" />
+          </svg>
+          <span>Traceها و توضیح‌پذیری</span>
+        </button>
+        <button class="tab-btn" data-tab="evals" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+          </svg>
+          <span>Eval و مقایسه پرامپت</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container main-content">
+    <div id="global-error-banner" class="alert-banner alert-danger" style="display:none;" role="alert"></div>
+
+    <!-- TAB 1: Phones & Daily Job -->
+    <section id="tab-phones" class="tab-panel active">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">کل شماره‌ها</span>
+          <strong id="kpi-total-phones" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card kpi-success">
+          <span class="kpi-label">مجاز (eligible)</span>
+          <strong id="kpi-eligible-phones" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card kpi-info">
+          <span class="kpi-label">پاسخ‌داده‌شده (answered)</span>
+          <strong id="kpi-answered-phones" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card kpi-danger">
+          <span class="kpi-label">انصراف‌داده (opt-out)</span>
+          <strong id="kpi-optout-phones" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card kpi-accent">
+          <span class="kpi-label">ترجیح‌های ثبت‌شده</span>
+          <strong id="kpi-pref-count" class="kpi-value">0</strong>
+        </div>
+      </div>
+
+      <div class="grid-two">
+        <div class="card">
+          <div class="card-header">
+            <h2>افزودن شماره جدید</h2>
+          </div>
+          <form id="form-add-phone" class="form-inline-grid">
+            <div class="field">
+              <label for="input-phone-number">شماره تلفن</label>
+              <input id="input-phone-number" type="text" dir="ltr" placeholder="+989120001122" required />
+            </div>
+            <div class="field">
+              <label for="input-phone-label">برچسب (اختیاری)</label>
+              <input id="input-phone-label" type="text" placeholder="مثلاً: کاربر تستی" />
+            </div>
+            <div class="field">
+              <label for="input-phone-flag">وضعیت اولیه</label>
+              <select id="input-phone-flag">
+                <option value="eligible">eligible (مجاز)</option>
+                <option value="answered">answered (پاسخ‌داده‌شده)</option>
+                <option value="opt-out">opt-out (انصراف)</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary">افزودن به لیست</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>اجرای دستی Daily Job</h2>
+            <span id="scheduler-info-badge" class="badge badge-neutral">APScheduler</span>
+          </div>
+          <p class="muted-text">
+            فقط با شماره‌های <code>eligible</code> که امروز تماس نگرفته‌اند تماس می‌گیرد. شماره‌های <code>answered</code> و <code>opt-out</code> خودکار رد می‌شوند.
+          </p>
+          <div class="job-actions">
+            <div class="field">
+              <label for="job-prompt-version">نسخه پرامپت</label>
+              <select id="job-prompt-version" class="prompt-version-select"></select>
+            </div>
+            <button id="btn-run-job" type="button" class="btn btn-accent">
+              <span class="btn-label">اجرای دستی Daily Job</span>
+            </button>
+          </div>
+          <div id="job-last-result" class="inline-result" style="display:none;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>لیست شماره‌ها (<code>phone_numbers</code>)</h2>
+          <span class="muted-small">تغییر وضعیت به صورت لحظه‌ای در SQLite ذخیره می‌شود</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>شناسه</th>
+                <th>شماره</th>
+                <th>برچسب</th>
+                <th>وضعیت (Flag)</th>
+                <th>آخرین تماس</th>
+                <th>تغییر وضعیت</th>
+              </tr>
+            </thead>
+            <tbody id="phones-tbody">
+              <tr><td colspan="6" class="empty-cell">در حال بارگذاری...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>لاگ اجرای Daily Job (<code>job_runs</code>)</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>شناسه</th>
+                <th>زمان اجرا</th>
+                <th>نوع</th>
+                <th>مجاز</th>
+                <th>تماس گرفته</th>
+                <th>رد شده</th>
+                <th>خلاصه</th>
+              </tr>
+            </thead>
+            <tbody id="jobs-tbody">
+              <tr><td colspan="7" class="empty-cell">هنوز اجرایی ثبت نشده است.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>ترجیح‌های خودروی ثبت‌شده (<code>car_preferences</code>)</h2>
+          <span class="muted-small">مقادیر <code>NULL</code> با <code>—</code> نمایش داده می‌شوند تا با داده حدس‌زده اشتباه نشوند</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Call ID</th>
+                <th>شماره</th>
+                <th>پرامپت</th>
+                <th>Intent</th>
+                <th>برند (make)</th>
+                <th>بدنه (body_type)</th>
+                <th>مدل (model)</th>
+                <th>بودجه (budget)</th>
+                <th>کامل</th>
+                <th>زمان ثبت</th>
+              </tr>
+            </thead>
+            <tbody id="prefs-tbody">
+              <tr><td colspan="11" class="empty-cell">هنوز ترجیحی ثبت نشده است.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Voice Call -->
+    <section id="tab-voice" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>شروع تماس صوتی جدید</h2>
+          <span id="call-status-badge" class="badge badge-neutral">بدون تماس فعال</span>
+        </div>
+
+        <div class="voice-setup-grid">
+          <div class="field">
+            <label for="voice-phone-select">انتخاب شماره از لیست</label>
+            <select id="voice-phone-select"></select>
+          </div>
+          <div class="field">
+            <label for="voice-manual-phone">یا شماره دلخواه (برای تست Safety Gate)</label>
+            <input id="voice-manual-phone" type="text" dir="ltr" placeholder="+989999999999 (اختیاری)" />
+          </div>
+          <div class="field">
+            <label for="voice-prompt-version">نسخه پرامپت</label>
+            <select id="voice-prompt-version" class="prompt-version-select"></select>
+          </div>
+          <button id="btn-start-call" type="button" class="btn btn-primary">شروع تماس</button>
+        </div>
+
+        <div id="active-call-meta" class="meta-strip" style="display:none;"></div>
+      </div>
+
+      <div class="card voice-stage">
+        <div class="card-header">
+          <h2>مکالمه زنده و ترنسکریپت</h2>
+          <div class="voice-options">
+            <label class="toggle-chip" title="پخش صوتی پاسخ ایجنت با مرورگر">
+              <input id="toggle-tts" type="checkbox" checked />
+              <span>پخش صوتی ایجنت (TTS)</span>
+            </label>
+            <select id="asr-lang" class="compact-select" title="زبان تشخیص گفتار مرورگر">
+              <option value="fa-IR">فارسی (fa-IR)</option>
+              <option value="en-US">English (en-US)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="voice-transcript" class="transcript-box">
+          <div class="empty-state">
+            یک شماره و نسخه پرامپت انتخاب کنید و روی «شروع تماس» بزنید. سپس با میکروفون یا ورودی متنی صحبت کنید.
+          </div>
+        </div>
+
+        <div id="interim-bar" class="interim-bar" style="display:none;"></div>
+
+        <div class="voice-controls">
+          <div class="mic-group">
+            <button id="btn-speech-rec" type="button" class="btn btn-secondary" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              </svg>
+              <span id="speech-rec-label">گفتار به متن مرورگر (Web Speech)</span>
+            </button>
+            <button id="btn-audio-rec" type="button" class="btn btn-secondary" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="6" />
+              </svg>
+              <span id="audio-rec-label">ضبط و ارسال فایل صوتی (Gemini ASR)</span>
+            </button>
+            <button id="btn-end-call" type="button" class="btn btn-danger" disabled>پایان تماس و استخراج Intent</button>
+          </div>
+
+          <form id="form-voice-text" class="text-turn-form">
+            <input id="input-voice-text" type="text" placeholder="ورودی متنی کمکی (مثلاً: یه شاسی‌بلند تویوتا تا ۲ میلیارد می‌خوام)" disabled />
+            <button id="btn-send-text" type="submit" class="btn btn-primary" disabled>ارسال</button>
+          </form>
+        </div>
+
+        <p class="muted-small helper-hint">
+          نکته: اگر مرورگر از Web Speech API پشتیبانی نکند، دکمه «ضبط و ارسال فایل صوتی» صدا را با <code>MediaRecorder</code> ضبط کرده و مستقیماً به سرور (<code>multipart/form-data</code>) ارسال می‌کند تا توسط Gemini ترنسکرایب شود.
+        </p>
+      </div>
+
+      <div id="voice-final-result" class="card" style="display:none;">
+        <div class="card-header">
+          <h2>نتیجه نهایی تماس (Intent • Safety Gate • SQLite)</h2>
+          <button id="btn-open-call-trace" type="button" class="btn btn-ghost">مشاهده در تب Traceها</button>
+        </div>
+        <div id="voice-final-body"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Traces & Explainability -->
+    <section id="tab-traces" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Traceها و توضیح‌پذیری تماس‌ها</h2>
+          <div class="filter-bar">
+            <select id="trace-filter-source" class="compact-select">
+              <option value="">همه منابع</option>
+              <option value="interactive">interactive (مرورگر)</option>
+              <option value="daily_job">daily_job (خودکار)</option>
+              <option value="eval">eval (ارزیابی)</option>
+            </select>
+            <select id="trace-filter-limit" class="compact-select">
+              <option value="30">۳۰ مورد آخر</option>
+              <option value="50" selected>۵۰ مورد آخر</option>
+              <option value="150">۱۵۰ مورد آخر</option>
+            </select>
+            <button id="btn-refresh-traces" type="button" class="btn btn-secondary">به‌روزرسانی</button>
+          </div>
+        </div>
+
+        <div class="traces-split">
+          <div class="traces-list-pane">
+            <div id="traces-list" class="traces-list">
+              <div class="empty-state">در حال بارگذاری Traceها...</div>
+            </div>
+          </div>
+          <div class="trace-detail-pane">
+            <div id="trace-detail" class="trace-detail">
+              <div class="empty-state">یک تماس را از لیست انتخاب کنید تا ترنسکریپت کامل، Intent JSON، نتیجه Safety Gate و دستور SQL اجراشده نمایش داده شود.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Eval & Prompt Comparison -->
+    <section id="tab-evals" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>اجرای Eval Suite روی ۴ کیس گفتاری</h2>
+          <div class="eval-run-bar">
+            <select id="eval-run-version" class="prompt-version-select compact-select"></select>
+            <button id="btn-run-eval" type="button" class="btn btn-accent">
+              <span class="btn-label">اجرای Eval Suite (Live Gemini)</span>
+            </button>
+          </div>
+        </div>
+        <p class="muted-text">
+          هر ۴ کیس گفتاری (<code>clear</code>، <code>noisy</code>، <code>ambiguous</code>، <code>out_of_scope</code>) را با نسخه پرامپت انتخاب‌شده اجرا کرده و خروجی را در SQLite و پوشه <code>traces/</code> ثبت می‌کند.
+        </p>
+        <div id="eval-cases-grid" class="cases-grid">
+          <div class="empty-state">در حال بارگذاری کیس‌های Eval...</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>مقایسه دو نسخه پرامپت — ماتریس Regression و Diff (Creativity)</h2>
+          <div class="compare-bar">
+            <label class="inline-label">Baseline:
+              <select id="compare-baseline" class="prompt-version-select compact-select"></select>
+            </label>
+            <label class="inline-label">Candidate:
+              <select id="compare-candidate" class="prompt-version-select compact-select"></select>
+            </label>
+            <button id="btn-compare-prompts" type="button" class="btn btn-primary">مقایسه نسخه‌ها</button>
+          </div>
+        </div>
+
+        <div id="compare-summary" class="summary-chips"></div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>کیس (Case ID)</th>
+                <th>Baseline</th>
+                <th>دلیل Baseline</th>
+                <th>Candidate</th>
+                <th>دلیل Candidate</th>
+                <th>وضعیت Regression</th>
+              </tr>
+            </thead>
+            <tbody id="compare-matrix-tbody">
+              <tr><td colspan="6" class="empty-cell">برای نمایش ماتریس، دو نسخه را انتخاب و روی «مقایسه نسخه‌ها» کلیک کنید.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="diff-section">
+          <h3>Unified Diff پرامپت‌ها</h3>
+          <div id="prompt-diff-viewer" class="diff-viewer" dir="ltr">
+            <div class="diff-empty">تفاوتی بارگذاری نشده است.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>تاریخچه اجراهای Eval (<code>eval_runs</code>)</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>گروه اجرا</th>
+                <th>نسخه پرامپت</th>
+                <th>کیس</th>
+                <th>نتیجه</th>
+                <th>دلیل خطا</th>
+                <th>Call ID</th>
+                <th>زمان اجرا</th>
+              </tr>
+            </thead>
+            <tbody id="eval-runs-tbody">
+              <tr><td colspan="7" class="empty-cell">هنوز اجرایی ثبت نشده است.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>مشاهده محتوای پرامپت نسخه‌دار</h2>
+          <div class="compare-bar">
+            <select id="viewer-prompt-version" class="prompt-version-select compact-select"></select>
+            <button id="btn-load-prompt" type="button" class="btn btn-secondary">نمایش پرامپت</button>
+          </div>
+        </div>
+        <pre id="prompt-content-viewer" class="code-block" dir="auto">یک نسخه پرامپت انتخاب کنید.</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <span>HW3 — Daily Car-Preference Outbound Voice Agent • Persian RTL Dashboard</span>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

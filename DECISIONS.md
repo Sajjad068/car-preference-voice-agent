@@ -62,3 +62,28 @@
   2. ذخیره در جدول SQLite — diff و review در Git سخت می‌شود.
 - **Chosen:** گزینه ۱.
 - **To switch:** فقط توابع `load_prompt`/`save_prompt` در `app/prompt_manager.py` تغییر می‌کنند.
+
+## D8: مقاومت کلاینت Gemini در برابر `429`/`503` و Fallback مدل‌ها
+- **Decision:** در محیط Free Tier که `gemini-4-hydrogen` ممکن است `503`/timeout و مدل fallback خطای `429` (محدودیت نرخ ۵ درخواست در دقیقه) دهد، کلاینت چطور رفتار کند؟
+- **Options:**
+  1. `Retry-Wait + Fallback زنجیره‌ای مدل‌ها (با سقف تاخیر 65s و حداکثر 2 دور retry)` — اجرای چندنوبتی Eval بدون کرش کردن تکمیل می‌شود و نام مدل واقعی در `last_model_used` ثبت می‌گردد.
+  2. `Fail-fast بدون retry` — کل Eval Suite روی درخواست سوم خطا می‌دهد.
+  3. `Mock پنهانی در خطای API` — غیرقابل اعتماد و فریبنده؛ با شفافیت آزمایش منافات دارد.
+- **Chosen:** گزینه ۱ در `app/gemini_client.py` (بدون فاش کردن کلید API در خطاها).
+- **To switch:** لیست `GEMINI_FALLBACK_MODELS` و `GEMINI_TIMEOUT_SECONDS` در `.env` قابل تنظیم است.
+
+## D9: سخت‌گیری Safety Gate و شماره‌های اختصاصی Eval
+- **Decision:** چطور جلوی false positive، حدس‌زدن برند در ورودی‌های ASR و آلودگی داده‌های عملیاتی هنگام اجرای Eval را بگیریم؟
+- **Options:**
+  1. `اسکن فقط نوبت‌های کاربر + تطبیق دقیق دوزبانه برند (بدون fuzzy matching) + مرز کلمه فارسی محدود به حروف + شماره‌های اختصاصی Eval (+989120000101..104)` — دقیق، تکرارپذیر و مقاوم در برابر علائم نگارشی `؟` و `،`.
+  2. `fuzzy matching روی برندها` — ریسک تبدیل اشتباه `Toyoda` یا برند خراب‌شده به `Toyota` را بالا می‌برد.
+- **Chosen:** گزینه ۱ در `app/safety_gate.py` و `app/eval_runner.py` (همراه با بررسی برندهای ممنوعه در پاسخ صوتی ایجنت هنگام ارزیابی کیس `noisy`/`ambiguous`).
+- **To switch:** نگاشت alias برندها و عبارات refused در `app/safety_gate.py` و `app/eval_runner.py` به صورت متمرکز نگه‌داری می‌شود.
+
+## D10: رابط دوگانه نوبت تماس و کنترل `APScheduler` در تست‌ها
+- **Decision:** چطور `POST /api/calls/{call_id}/turn` هم ورودی متنی/Web Speech و هم آپلود فایل صوتی را بپذیرد و تست‌های FastAPI ترد پس‌زمینه نسازند؟
+- **Options:**
+  1. `یک endpoint واحد با تشخیص Content-Type (JSON یا multipart audio) + پرچم محیطی ENABLE_SCHEDULER` — قرارداد API ساده و بدون تداخل باقی می‌ماند.
+  2. `دو endpoint جداگانه` — مدیریت فرانت‌اند و قرارداد `ARCHITECTURE.md` را پیچیده‌تر می‌کند.
+- **Chosen:** گزینه ۱ در `app/main.py`.
+- **To switch:** برای جداسازی، می‌توان `/api/calls/{call_id}/turn/audio` را در `app/main.py` افزود.
