@@ -159,6 +159,9 @@
   }
 
   function switchTab(tabName) {
+    if (tabName !== "voice") {
+      stopTtsAudio();
+    }
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.tab === tabName);
     });
@@ -428,6 +431,7 @@
 
   let ttsAbortController = null;
   let ttsObjectUrl = null;
+  const ttsBlobCache = new Map();
 
   function stopTtsAudio() {
     if (ttsAbortController) {
@@ -450,28 +454,52 @@
     }
   }
 
+  function isCallActive(expectedCallId = null) {
+    if (!state.activeCall || state.activeCall.status !== "in_progress") return false;
+    if (expectedCallId !== null && state.activeCall.call_id !== expectedCallId) return false;
+    return true;
+  }
+
   async function speakText(text) {
-    if (!$("toggle-tts").checked || !text || !text.trim()) return;
+    const cleanText = (text || "").trim();
+    if (!$("toggle-tts").checked || !cleanText || !isCallActive()) return;
     // Why: Gemini TTS is intentionally used ONLY in the interactive browser call tab.
     stopTtsAudio();
     const player = $("tts-audio-player");
     if (!player) return;
 
+    const expectedCallId = state.activeCall.call_id;
     const controller = new AbortController();
     ttsAbortController = controller;
     try {
-      const resp = await fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: text.trim() }),
-        signal: controller.signal,
-      });
-      if (!resp.ok) {
-        const errData = await resp.json().catch(() => null);
-        throw new Error((errData && errData.detail) || `HTTP ${resp.status}`);
+      let blob = ttsBlobCache.get(cleanText);
+      if (!blob) {
+        const resp = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: cleanText }),
+          signal: controller.signal,
+        });
+        if (!resp.ok) {
+          const errData = await resp.json().catch(() => null);
+          throw new Error((errData && errData.detail) || `HTTP ${resp.status}`);
+        }
+        blob = await resp.blob();
+        if (ttsBlobCache.size >= 16) {
+          const oldestKey = ttsBlobCache.keys().next().value;
+          ttsBlobCache.delete(oldestKey);
+        }
+        ttsBlobCache.set(cleanText, blob);
       }
-      const blob = await resp.blob();
-      if (controller.signal.aborted || !$("toggle-tts").checked) return;
+
+      // Guard against race conditions where the user ended the call while TTS was fetching.
+      if (
+        controller.signal.aborted ||
+        !$("toggle-tts").checked ||
+        !isCallActive(expectedCallId)
+      ) {
+        return;
+      }
       ttsObjectUrl = URL.createObjectURL(blob);
       player.src = ttsObjectUrl;
       player.onended = () => {
@@ -635,6 +663,7 @@
 
   async function sendTurnJson(text, sourceModality = "text") {
     if (!state.activeCall || !text.trim()) return;
+    stopTtsAudio();
     const callId = state.activeCall.call_id;
     setVoiceControlsEnabled(false);
     setVoiceStatusBar("در حال ارسال پیام و تولید پاسخ فارسی از Gemini...");
@@ -664,6 +693,7 @@
 
   async function sendTurnAudio(blob) {
     if (!state.activeCall || !blob || !blob.size) return;
+    stopTtsAudio();
     const callId = state.activeCall.call_id;
     const formData = new FormData();
     const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
@@ -717,6 +747,7 @@
       stopSpeechRecognition();
       return;
     }
+    stopTtsAudio();
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
       showToast(
@@ -797,6 +828,7 @@
       return;
     }
     try {
+      stopTtsAudio();
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       state.mediaStream = stream;
       state.recordedChunks = [];
@@ -838,7 +870,14 @@
   }
 
   function bindVoiceActions() {
+    $("toggle-tts").addEventListener("change", () => {
+      if (!$("toggle-tts").checked) {
+        stopTtsAudio();
+      }
+    });
+
     $("btn-start-call").addEventListener("click", async (e) => {
+      stopTtsAudio();
       const btn = e.currentTarget;
       const manual = $("voice-manual-phone").value.trim();
       const number = manual || $("voice-phone-select").value;
@@ -932,8 +971,11 @@
     $("btn-end-call").addEventListener("click", async (e) => {
       if (!state.activeCall) return;
       stopSpeechRecognition();
-      const btn = e.currentTarget;
+      stopTtsAudio();
       const callId = state.activeCall.call_id;
+      // Immediately flip status locally so no in-flight TTS response can start playing.
+      state.activeCall.status = "ending";
+      const btn = e.currentTarget;
       setVoiceControlsEnabled(false);
       setButtonLoading(btn, true, "در حال استخراج Intent...");
       let endedOk = false;
@@ -952,6 +994,7 @@
         showToast("تماس پایان یافت و Intent استخراج شد.", "success");
         await Promise.all([loadPhonesTab(), loadTraces()]);
       } catch (err) {
+        state.activeCall.status = "in_progress";
         setVoiceControlsEnabled(true);
         reportError(err);
       } finally {
