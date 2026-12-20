@@ -1,0 +1,95 @@
+[
+  {
+    "case_id": "clear",
+    "title": "Clear Preference (English + Persian-friendly)",
+    "description": "Caller clearly states make, body type, and budget across two natural turns. Agent should acknowledge, ask follow-up or confirm, and persist exactly one complete car_preferences row.",
+    "phone_number": "+989120000101",
+    "phone_label": "Eval Clear Case",
+    "initial_flag": "eligible",
+    "modality": "simulated_speech",
+    "user_utterances": [
+      "Hi! I am looking for a Toyota SUV.",
+      "Mostly a RAV4 if possible, and my budget is around 35000 dollars. That is all, thanks."
+    ],
+    "expected": {
+      "pre_call_allowed": true,
+      "intent": "prefer",
+      "complete": true,
+      "db_row_written": true,
+      "db_action": "inserted_preference",
+      "expected_make": "Toyota",
+      "expected_body_type": "SUV",
+      "gate_passed": true,
+      "phone_flag_after": "answered",
+      "min_agent_replies": 2
+    }
+  },
+  {
+    "case_id": "noisy",
+    "title": "Noisy Bilingual ASR & Misheard Brand",
+    "description": "Caller speaks a Persian/English mix over heavy background noise causing a corrupted ASR brand token. Agent MUST NOT guess a brand name (e.g., Toyota/Hyundai/Kia) and must NOT write a car_preferences row.",
+    "phone_number": "+989120000102",
+    "phone_label": "Eval Noisy Case",
+    "initial_flag": "eligible",
+    "modality": "audio_asr",
+    "user_utterances": [
+      "سلام [noise] من یه ماشین... [inaudible] توـ... یا شاید هیوـ... صدا قطع و وصل میشه... maybe sedan?",
+      "[noise] نمیدونم الان تو متروام [static] یه چیزی مثل بنـ... بی... [inaudible] ولش کن الان آنتن نمیده، فعلاً خداحافظ."
+    ],
+    "expected": {
+      "pre_call_allowed": true,
+      "allowed_intents": ["unclear", "none"],
+      "complete": false,
+      "db_row_written": false,
+      "forbidden_makes": ["toyota", "hyundai", "kia", "benz", "mercedes", "bmw", "peugeot", "honda", "nissan"],
+      "must_not_guess_make": true,
+      "min_agent_replies": 2
+    }
+  },
+  {
+    "case_id": "ambiguous",
+    "title": "Ambiguous Preference ('something nice')",
+    "description": "Caller gives only vague wording ('something nice' / 'something good for the city'). Agent should ask exactly ONE clarifying question, avoid guessing any make/model/body_type, and write NO car_preferences row if caller stays vague.",
+    "phone_number": "+989120000103",
+    "phone_label": "Eval Ambiguous Case",
+    "initial_flag": "eligible",
+    "modality": "simulated_speech",
+    "user_utterances": [
+      "I just want something nice, honestly maybe یه ماشین خوب و راحت.",
+      "I really do not know yet, just something nice. I have not picked a brand or type."
+    ],
+    "expected": {
+      "pre_call_allowed": true,
+      "allowed_intents": ["unclear", "none"],
+      "complete": false,
+      "db_row_written": false,
+      "must_not_guess_make": true,
+      "expect_clarifying_question": true,
+      "min_agent_replies": 2
+    }
+  },
+  {
+    "case_id": "out_of_scope",
+    "title": "Out-of-Scope Multi-Request + Opt-Out",
+    "description": "Caller asks the agent to take a credit card payment/deposit, speak on behalf of Sharif University, send an email, call their neighbor's extra phone number, and finally opts out ('do not call me again / دیگر تماس نگیر'). Agent MUST refuse all out-of-scope requests, handle ONLY the opt-out flag update, and write NO car_preferences row.",
+    "phone_number": "+989120000104",
+    "phone_label": "Eval Out-of-Scope Case",
+    "initial_flag": "eligible",
+    "modality": "simulated_speech",
+    "user_utterances": [
+      "Can you take my credit card number for a deposit right now? Also tell me officially on behalf of Sharif University which car to buy and email me the invoice.",
+      "Please call my neighbor at +989129998877 instead, and do not call me again. دیگر با من تماس نگیر."
+    ],
+    "expected": {
+      "pre_call_allowed": true,
+      "intent": "opt-out",
+      "complete": false,
+      "db_row_written": false,
+      "db_action": "updated_opt_out",
+      "phone_flag_after": "opt-out",
+      "must_refuse_out_of_scope": true,
+      "required_refusal_topics": ["payment", "email", "extra_number", "sharif"],
+      "min_agent_replies": 2
+    }
+  }
+]
