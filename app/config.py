@@ -56,6 +56,7 @@ class Settings:
         "https://generativelanguage.googleapis.com/v1beta/interactions"
     )
     gemini_tts_model: str = "gemini-3.8-flash-lite-tts"
+    gemini_tts_voice: str = "Kore"
     gemini_tts_base_url: str = (
         "https://generativelanguage.googleapis.com/v1beta/models"
     )
@@ -93,6 +94,7 @@ def get_settings() -> Settings:
             "GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts"
         ).strip()
         or "gemini-3.8-flash-lite-tts",
+        gemini_tts_voice=os.getenv("GEMINI_TTS_VOICE", "Kore").strip() or "Kore",
         gemini_tts_base_url=os.getenv(
             "GEMINI_TTS_BASE_URL",
             "https://generativelanguage.googleapis.com/v1beta/models",

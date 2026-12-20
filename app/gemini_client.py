@@ -24,6 +24,17 @@ _DEFAULT_429_WAIT_SECONDS = 15.0
 _MAX_RATE_LIMIT_RETRY_ROUNDS = 2  # حداکثر ۲ دور تلاش مجدد پس از دور اول روی خطای 429
 _RETRY_IN_RE = re.compile(r"retry\s+in\s+(\d+(?:\.\d+)?)\s*s", re.IGNORECASE)
 _DAILY_QUOTA_RE = re.compile(r"(per\s+day|retry\s+in\s+\d+(?:\.\d+)?\s*[hm])", re.IGNORECASE)
+_SHARED_TTS_CLIENT: httpx.Client | None = None
+
+
+def _get_tts_http_client(timeout_seconds: float) -> httpx.Client:
+    """نگهداری اتصال keep-alive برای حذف تاخیر TLS handshake در نوبت‌های پیاپی TTS."""
+    global _SHARED_TTS_CLIENT
+    if _SHARED_TTS_CLIENT is None or _SHARED_TTS_CLIENT.is_closed:
+        _SHARED_TTS_CLIENT = httpx.Client(
+            timeout=httpx.Timeout(max(timeout_seconds, 20.0))
+        )
+    return _SHARED_TTS_CLIENT
 
 
 class GeminiAPIError(RuntimeError):
@@ -58,6 +69,7 @@ class GeminiClient:
             else settings.gemini_interactions_url
         ).strip()
         self.tts_model = settings.gemini_tts_model
+        self.tts_voice = settings.gemini_tts_voice
         self.tts_base_url = settings.gemini_tts_base_url
         self.timeout_seconds = (
             float(timeout_seconds)
@@ -333,14 +345,16 @@ class GeminiClient:
             clean_text = clean_text[:600]
 
         tts_model = (model or self.tts_model).strip()
+        effective_voice = (voice_name or self.tts_voice or "Kore").strip()
         url = f"{self.tts_base_url}/{tts_model}:generateContent"
-        gen_config: dict[str, Any] = {"responseModalities": ["AUDIO"]}
-        if voice_name and voice_name.strip():
-            gen_config["speechConfig"] = {
+        gen_config: dict[str, Any] = {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {
                 "voiceConfig": {
-                    "prebuiltVoiceConfig": {"voiceName": voice_name.strip()}
+                    "prebuiltVoiceConfig": {"voiceName": effective_voice}
                 }
-            }
+            },
+        }
 
         payload = {
             "contents": [{"parts": [{"text": clean_text}]}],
@@ -352,8 +366,8 @@ class GeminiClient:
         }
 
         try:
-            with httpx.Client(timeout=httpx.Timeout(max(self.timeout_seconds, 20.0))) as client:
-                response = client.post(url, headers=headers, json=payload)
+            http_client = _get_tts_http_client(self.timeout_seconds)
+            response = http_client.post(url, headers=headers, json=payload)
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             raise GeminiAPIError(
                 f"خطای شبکه/timeout در Gemini TTS ({tts_model}): {self._sanitize_error(str(exc))}"

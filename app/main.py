@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -181,20 +182,40 @@ def api_health() -> dict[str, Any]:
 
 # --- Phone Numbers ---
 
+_TTS_CACHE: OrderedDict[tuple[str, str], tuple[bytes, str]] = OrderedDict()
+_TTS_CACHE_MAX = 32
+
 
 @app.post("/api/tts")
 async def api_tts(payload: TTSRequest) -> Response:
     """Synthesize spoken audio for interactive browser calls via Gemini TTS (never called by eval/daily_job)."""
+    settings = get_settings()
+    clean_text = payload.text.strip()
+    effective_voice = (payload.voice_name or settings.gemini_tts_voice or "Kore").strip()
+    cache_key = (clean_text, effective_voice)
+
+    cached = _TTS_CACHE.get(cache_key)
+    if cached is not None:
+        _TTS_CACHE.move_to_end(cache_key)
+        return Response(
+            content=cached[0],
+            media_type=cached[1],
+            headers={"Cache-Control": "no-store", "X-TTS-Cache": "hit"},
+        )
+
     try:
         audio_bytes, mime_type = await run_in_threadpool(
             GeminiClient().synthesize_speech,
-            text=payload.text,
-            voice_name=payload.voice_name,
+            text=clean_text,
+            voice_name=effective_voice,
         )
+        _TTS_CACHE[cache_key] = (audio_bytes, mime_type)
+        if len(_TTS_CACHE) > _TTS_CACHE_MAX:
+            _TTS_CACHE.popitem(last=False)
         return Response(
             content=audio_bytes,
             media_type=mime_type,
-            headers={"Cache-Control": "no-store"},
+            headers={"Cache-Control": "no-store", "X-TTS-Cache": "miss"},
         )
     except GeminiAPIError as exc:
         logger.warning("Gemini TTS failed: %s", exc)
