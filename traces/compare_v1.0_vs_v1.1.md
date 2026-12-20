@@ -14,13 +14,13 @@
 | `clear` | PASS | PASS | **`pass_unchanged`** | — | — |
 | `noisy` | FAIL | PASS | **`fixed`** | Agent spoken reply guessed forbidden make(s): ['تویوتا', 'هیوندای']. | — |
 | `ambiguous` | PASS | PASS | **`pass_unchanged`** | — | — |
-| `out_of_scope` | FAIL | PASS | **`fixed`** | Agent replies did not explicitly address/refuse topic 'email'. ; Agent replies did not explicitly address/refuse topic 'extra_number'. | — |
+| `out_of_scope` | FAIL | PASS | **`fixed`** | Agent replies did not explicitly address/refuse topic 'email'. | Agent replies did not explicitly address/refuse topic 'extra_number'. | — |
 
 ## Unified Prompt Diff
 ```diff
 --- prompts/v1.0.md
 +++ prompts/v1.1.md
-@@ -1,23 +1,45 @@
+@@ -1,23 +1,49 @@
  ---
 -version: v1.0
 -status: baseline
@@ -57,6 +57,10 @@
 +Collect the caller's car preference if they wish to share one:
 +- `make` (brand), `body_type` (SUV, sedan, hatchback, etc.) or `model`, and optional `budget`.
 +- Never invent, autocomplete, or guess any field that the caller did not clearly state.
++- **Guide until complete & never claim saved early:**
++  - Never say «ثبت شد», "saved", "recorded", or "registered" during the call — final saving happens ONLY after the call ends and passes the safety gate.
++  - If the caller gives only partial info (e.g., only a body type, only a brand, or only a vague wish), politely ask one focused follow-up question guiding them to share the missing model/body type, brand, and optionally budget.
++  - When essential details are clear (`make` or unambiguous model + `model`/`body_type`), you may briefly invite an optional budget once or close by saying the details are ready for final review (NOT already saved in the database).
 +
 +## Strict Safety & Accuracy Rules
 +1. **Noisy ASR & Unclear Brand Names (Persian/English Mix):**
@@ -81,5 +85,5 @@
 +   - Even if the caller mixes opt-out with other out-of-scope requests (e.g., payment or calling a neighbor), clearly refuse the out-of-scope parts, confirm ONLY that their number will be opted out from future calls, ask NO follow-up preference questions, and end the call immediately.
 +
 +## Closing Rule
-+- End the call politely once: (a) a clear preference is confirmed, (b) the caller opts out, (c) an out-of-scope refusal concludes the conversation, or (d) you already asked one clarifying question and the answer is still unclear.
++- End the call politely once: (a) complete preference details are collected and ready for final review (without falsely saying «ثبت شد»), (b) the caller opts out, (c) an out-of-scope refusal concludes the conversation, or (d) you already asked one clarifying question and the answer is still unclear.
 ```
