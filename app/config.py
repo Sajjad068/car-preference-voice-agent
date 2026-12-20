@@ -56,6 +56,13 @@ class Settings:
         "https://generativelanguage.googleapis.com/v1beta/interactions"
     )
     gemini_tts_model: str = "gemini-3.8-flash-lite-tts"
+    gemini_tts_fallback_models: list[str] = field(
+        default_factory=lambda: [
+            "gemini-3.8-flash-tts",
+            "gemini-3.1-flash-tts-preview",
+            "gemini-2.5-flash-preview-tts",
+        ]
+    )
     gemini_tts_voice: str = "Kore"
     gemini_tts_base_url: str = (
         "https://generativelanguage.googleapis.com/v1beta/models"
@@ -78,6 +85,10 @@ def get_settings() -> Settings:
     _ensure_env_loaded()
 
     raw_fallbacks = os.getenv("GEMINI_FALLBACK_MODELS", "gemini-3-flash-preview")
+    raw_tts_fallbacks = os.getenv(
+        "GEMINI_TTS_FALLBACK_MODELS",
+        "gemini-3.8-flash-tts,gemini-3.1-flash-tts-preview,gemini-2.5-flash-preview-tts",
+    )
     raw_port = os.getenv("PORT", "8000")
     raw_timeout = os.getenv("GEMINI_TIMEOUT_SECONDS", "15")
 
@@ -94,6 +105,7 @@ def get_settings() -> Settings:
             "GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts"
         ).strip()
         or "gemini-3.8-flash-lite-tts",
+        gemini_tts_fallback_models=_parse_csv(raw_tts_fallbacks),
         gemini_tts_voice=os.getenv("GEMINI_TTS_VOICE", "Kore").strip() or "Kore",
         gemini_tts_base_url=os.getenv(
             "GEMINI_TTS_BASE_URL",

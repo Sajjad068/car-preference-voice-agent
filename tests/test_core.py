@@ -474,6 +474,21 @@ def test_gemini_client_synthesize_speech_wav_and_pcm_wrap() -> None:
     assert wrapped_bytes.startswith(b"RIFF")
     assert b"WAVE" in wrapped_bytes[:16]
 
+    # ۳) fallback روی 429 از مدل اول TTS به مدل بعدی
+    client_fb = GeminiClient(api_key="fake-tts-key", model="gemini-3.1-flash-lite-preview", fallback_models=[])
+    client_fb.tts_model = "gemini-3.8-flash-lite-tts"
+    client_fb.tts_fallback_models = ["gemini-3.8-flash-tts"]
+
+    resp_429 = MagicMock(spec=httpx.Response)
+    resp_429.status_code = 429
+    resp_429.text = "quota exceeded"
+    mock_http.post.side_effect = [resp_429, resp_wav]
+    with patch("app.gemini_client._get_tts_http_client", return_value=mock_http):
+        fb_bytes, fb_mime = client_fb.synthesize_speech("سلام مجدد")
+    assert fb_bytes == wav_bytes
+    assert fb_mime == "audio/wav"
+    assert client_fb.last_model_used == "gemini-3.8-flash-tts"
+
 
 def test_safety_gate_allows_unambiguous_model_to_make_inference_only_without_noise() -> None:
     phone = "+989120000001"

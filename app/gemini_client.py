@@ -69,6 +69,7 @@ class GeminiClient:
             else settings.gemini_interactions_url
         ).strip()
         self.tts_model = settings.gemini_tts_model
+        self.tts_fallback_models = list(settings.gemini_tts_fallback_models)
         self.tts_voice = settings.gemini_tts_voice
         self.tts_base_url = settings.gemini_tts_base_url
         self.timeout_seconds = (
@@ -344,9 +345,13 @@ class GeminiClient:
         if len(clean_text) > 600:
             clean_text = clean_text[:600]
 
-        tts_model = (model or self.tts_model).strip()
+        primary_tts = (model or self.tts_model).strip()
+        tts_candidates: list[str] = []
+        for candidate in [primary_tts, *self.tts_fallback_models]:
+            if candidate and candidate not in tts_candidates:
+                tts_candidates.append(candidate)
+
         effective_voice = (voice_name or self.tts_voice or "Kore").strip()
-        url = f"{self.tts_base_url}/{tts_model}:generateContent"
         gen_config: dict[str, Any] = {
             "responseModalities": ["AUDIO"],
             "speechConfig": {
@@ -365,19 +370,43 @@ class GeminiClient:
             "Content-Type": "application/json",
         }
 
-        try:
-            http_client = _get_tts_http_client(self.timeout_seconds)
-            response = http_client.post(url, headers=headers, json=payload)
-        except (httpx.TimeoutException, httpx.TransportError) as exc:
-            raise GeminiAPIError(
-                f"خطای شبکه/timeout در Gemini TTS ({tts_model}): {self._sanitize_error(str(exc))}"
-            ) from exc
+        http_client = _get_tts_http_client(self.timeout_seconds)
+        errors: list[str] = []
+        response: httpx.Response | None = None
+        used_model = primary_tts
 
-        if response.status_code != 200:
+        for tts_model in tts_candidates:
+            url = f"{self.tts_base_url}/{tts_model}:generateContent"
+            try:
+                resp = http_client.post(url, headers=headers, json=payload)
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                errors.append(f"{tts_model}: timeout/network ({self._sanitize_error(str(exc))})")
+                continue
+
+            if resp.status_code == 200:
+                response = resp
+                used_model = tts_model
+                break
+
+            err_short = self._sanitize_error(resp.text)
+            errors.append(f"{tts_model}: HTTP {resp.status_code} - {err_short}")
+            if resp.status_code in _RETRYABLE_STATUS_CODES:
+                continue
             raise GeminiAPIError(
-                f"خطای Gemini TTS ({tts_model}): HTTP {response.status_code} - "
-                f"{self._sanitize_error(response.text)}"
+                f"خطای غیرقابل بازیابی در Gemini TTS ({tts_model}): HTTP {resp.status_code} - {err_short}"
             )
+
+        if response is None:
+            all_429 = errors and all("HTTP 429" in e for e in errors)
+            if all_429:
+                raise GeminiAPIError(
+                    "سهمیه رایگان همه مدل‌های Gemini TTS موقتاً پر شده است (HTTP 429). مکالمه متنی بدون مشکل ادامه دارد."
+                )
+            raise GeminiAPIError(
+                "همه مدل‌های Gemini TTS خطا دادند: " + " | ".join(errors)
+            )
+
+        tts_model = used_model
 
         try:
             data = response.json()
